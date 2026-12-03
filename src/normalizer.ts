@@ -1,4 +1,5 @@
 import { detectLanguage } from "./lang.js";
+import { ssmlBreaksToCues } from "./ssml.js";
 import type { NormalizeOptions, NormalizeResult } from "./types.js";
 
 // ─── Turkish Number-to-Words ────────────────────────────────────────────────
@@ -227,6 +228,11 @@ export function normalizeForSpeech(
 
   const transformations: string[] = [];
   let text = input.replace(/\r\n/g, "\n");
+
+  // Translate before HTML stripping and protect durations from number expansion.
+  const withBreakCues = ssmlBreaksToCues(text);
+  if (withBreakCues !== text) transformations.push("ssml-breaks");
+  text = withBreakCues;
 
   // Protect explicit inline cues [pause 400ms] / [breath] using PUA sentinels
   // so Markdown stripping (__, **, *) and number expansion never alter them.

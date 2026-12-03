@@ -1,4 +1,5 @@
 import type { SpeechChunk } from "./types.js";
+import { ssmlBreaksToCues } from "./ssml.js";
 
 export interface ChunkerOptions {
   /** Soft upper limit of characters per synthesized chunk. Default: 240. */
@@ -134,7 +135,7 @@ function splitLongSentence(sentence: string, maxChars: number): Array<{ text: st
 
 /**
  * Splits normalized text into prosody-aware speech chunks with natural pause
- * durations and inline [pause]/[breath] cue support.
+ * durations, timed SSML breaks, and inline [pause]/[breath] cue support.
  */
 export function chunkSpeechText(text: string, options: ChunkerOptions = {}): SpeechChunk[] {
   const cfg: Required<ChunkerOptions> = {
@@ -144,7 +145,7 @@ export function chunkSpeechText(text: string, options: ChunkerOptions = {}): Spe
     clausePauseMs: options.clausePauseMs ?? 145,
   };
 
-  const trimmed = text.trim();
+  const trimmed = ssmlBreaksToCues(text).trim();
   if (!trimmed) return [];
 
   const chunks: SpeechChunk[] = [];

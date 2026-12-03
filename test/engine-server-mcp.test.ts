@@ -27,6 +27,14 @@ function makeDeterministicBackend() {
 }
 
 describe("chunker & streaming chunker", () => {
+  it("maps timed SSML breaks to the existing bounded pause chunks", () => {
+    const chunks = chunkSpeechText('Hello<break time="350ms"/>world<break time=\'0.5s\'/>again');
+    assert.deepEqual(chunks, chunkSpeechText("Hello[pause 350ms]world[pause 0.5s]again"));
+    assert.deepEqual(chunks.filter((chunk) => chunk.kind === "pause").map((chunk) => chunk.pauseAfterMs), [350, 500]);
+    const bounded = chunkSpeechText('<break time="0ms"/><break time="10s"/>');
+    assert.deepEqual(bounded.map((chunk) => chunk.pauseAfterMs), [40, 5000]);
+  });
+
   it("respects abbreviations, inline cues, and paragraph breaks", () => {
     const chunks = chunkSpeechText(
       "Dr. Ayşe saat on dört otuzda geldi. [pause 400ms] Harika!\n\nYeni paragraf burada başlar.",
@@ -82,6 +90,21 @@ describe("voices & dialogue", () => {
 });
 
 describe("VoxLoom engine, HTTP API server, MCP, and CLI", () => {
+  it("renders timed SSML pauses without sending markup to the speech backend", async () => {
+    for (const normalize of [true, false]) {
+      const { backend, calls } = makeDeterministicBackend();
+      const engine = new VoxLoom({ backends: [backend] });
+      const res = await engine.speak({
+        text: 'Hello<break time="350ms"/>world<break time="0.5s"/>again',
+        lang: "en",
+        normalize,
+      });
+      assert.deepEqual(calls.map((call) => call.text), ["Hello", "world", "again"]);
+      assert.deepEqual(res.chunks.filter((chunk) => chunk.kind === "pause").map((chunk) => chunk.pauseAfterMs), [350, 500]);
+      assert.ok(decodeWav(res.audio).samples.length > 0);
+    }
+  });
+
   it("synthesizes, streams, and renders multi-speaker dialogues cleanly", async () => {
     const { backend, calls } = makeDeterministicBackend();
     const engine = new VoxLoom({ backends: [backend] });

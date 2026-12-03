@@ -97,6 +97,13 @@ const show = await vox.dialogue(
 writeFileSync("dialogue.wav", show.audio);
 ```
 
+Timed SSML breaks such as `<break time="350ms"/>` and `<break time="0.5s"/>`
+also work alongside `[pause]` and `[breath]` cues. Self-closing tags with a single
+quoted `time` attribute in milliseconds or seconds become pause chunks, using
+the existing 40–5000 ms pause bounds. Other SSML features (including emphasis
+control and strength-only breaks) are not interpreted; normal HTML stripping
+still keeps text inside tags such as `<emphasis>`.
+
 ### 4. Native Turkish & 35+ Languages (Piper VITS ONNX / Local GPU)
 
 VoxLoom routes each voice to the best open-weight backend cleanly:

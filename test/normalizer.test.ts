@@ -91,4 +91,33 @@ describe("normalizeForSpeech", () => {
     assert.match(res.normalized, /\[breath\]/);
     assert.match(res.normalized, /\[pause 500ms\]/);
   });
+
+  it("preserves timed SSML breaks before stripping tags and expanding numbers", () => {
+    const input = '<speak>Hello<break time="350ms"/><emphasis>world</emphasis><break time=\'0.5s\' />again.</speak>';
+    const res = normalizeForSpeech(input, { lang: "en" });
+    assert.equal(res.original, input);
+    assert.equal(res.normalized, "Hello [pause 350ms] world [pause 0.5s] again.");
+    assert.ok(res.transformations.includes("ssml-breaks"));
+  });
+
+  it("keeps SSML durations intact when Markdown stripping is disabled", () => {
+    const res = normalizeForSpeech('Hello<break\n time = ".5s" />world [pause 250ms]', {
+      lang: "en", stripMarkdown: false,
+    });
+    assert.equal(res.normalized, "Hello [pause 0.5s] world [pause 250ms]");
+  });
+
+  it("does not turn unsupported or malformed break tags into pause cues", () => {
+    for (const tag of [
+      '<break strength="weak"/>',
+      '<break time="-1s"/>',
+      '<break time="NaNs"/>',
+      '<break time="1minute"/>',
+      '<break time="350ms\'/>',
+    ]) {
+      const res = normalizeForSpeech(`Hello${tag}world`, { lang: "en" });
+      assert.equal(res.normalized, "Hello world");
+      assert.ok(!res.transformations.includes("ssml-breaks"));
+    }
+  });
 });
